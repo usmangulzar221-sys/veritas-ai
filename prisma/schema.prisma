@@ -1,0 +1,77 @@
+// Prisma Schema for Workflow Automation Platform
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  name              String?
+  password          String
+  emailVerified     DateTime?
+  image             String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  trialEndsAt       DateTime?
+  subscriptionStatus String        @default("trial") // trial, active, expired, cancelled
+  
+  workflows         Workflow[]
+  subscriptions     Subscription[]
+  
+  @@map("users")
+}
+
+model Workflow {
+  id          String              @id @default(cuid())
+  userId      String
+  name        String
+  description String?
+  nodes       Json                @default("[]")
+  edges       Json                @default("[]")
+  status      String              @default("draft") // draft, active, paused
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  executions  WorkflowExecution[]
+  
+  @@map("workflows")
+  @@index([userId])
+}
+
+model WorkflowExecution {
+  id          String   @id @default(cuid())
+  workflowId  String
+  status      String   @default("pending") // pending, running, completed, failed
+  logs        Json     @default("[]")
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  error       String?
+  
+  workflow    Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  
+  @@map("workflow_executions")
+  @@index([workflowId])
+}
+
+model Subscription {
+  id          String   @id @default(cuid())
+  userId      String
+  plan        String   @default("free") // free, pro, enterprise
+  status      String   @default("active") // active, cancelled, expired
+  startDate   DateTime @default(now())
+  endDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("subscriptions")
+  @@index([userId])
+}
